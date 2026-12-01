@@ -7,6 +7,8 @@ import { dayEndIso, dayStartIso } from './types'
 import type { Incident, Page, Severity, Status, Summary as SummaryData } from './types'
 
 const PAGE_SIZE = 10
+// Wait this long after the last keystroke before querying with the search text.
+const SEARCH_DEBOUNCE_MS = 300
 
 export default function App() {
   const [summary, setSummary] = useState<SummaryData | null>(null)
@@ -14,12 +16,19 @@ export default function App() {
   const [status, setStatus] = useState<Status | ''>('')
   const [severity, setSeverity] = useState<Severity | ''>('')
   const [query, setQuery] = useState('')
+  const [searchSent, setSearchSent] = useState('')
   const [dueAfter, setDueAfter] = useState('')
   const [dueBefore, setDueBefore] = useState('')
   const [overdueOnly, setOverdueOnly] = useState(false)
   const [pageNo, setPageNo] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [tick, setTick] = useState(0)
+
+  // The box updates on every keystroke; the API is only queried once typing pauses.
+  useEffect(() => {
+    const id = setTimeout(() => setSearchSent(query), SEARCH_DEBOUNCE_MS)
+    return () => clearTimeout(id)
+  }, [query])
 
   const refresh = useCallback(() => setTick((t) => t + 1), [])
 
@@ -31,7 +40,7 @@ export default function App() {
         status: status || undefined,
         severity: severity || undefined,
         // The API matches q case-insensitively over title and description.
-        q: query.trim() || undefined,
+        q: searchSent.trim() || undefined,
         // A picked day bounds the whole UTC day, matching the API's inclusive windows.
         dueAfter: dueAfter ? dayStartIso(dueAfter) : undefined,
         dueBefore: dueBefore ? dayEndIso(dueBefore) : undefined,
@@ -52,7 +61,7 @@ export default function App() {
     return () => {
       cancelled = true
     }
-  }, [status, severity, query, dueAfter, dueBefore, overdueOnly, pageNo, tick])
+  }, [status, severity, searchSent, dueAfter, dueBefore, overdueOnly, pageNo, tick])
 
   return (
     <main>
