@@ -97,6 +97,24 @@ describe('App', () => {
     })
   })
 
+  it('queries once with the search text after typing pauses', async () => {
+    const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) =>
+      String(url).includes('/summary') ? ok(summary) : ok(page([incident(1, 'OPEN')])),
+    )
+    render(<App />)
+    await screen.findByText('Incident 1')
+    const box = within(screen.getByRole('region', { name: 'Incidents' })).getByLabelText('Search')
+    await userEvent.type(box, 'phish')
+    // The box shows every keystroke straight away...
+    expect(box).toHaveValue('phish')
+    await vi.waitFor(() =>
+      expect(spy.mock.calls.map(([u]) => decodeURIComponent(String(u))).some((u) => u.includes('q=phish'))).toBe(true),
+    )
+    // ...but the API is queried once for the whole burst, never for 'p', 'ph', ...
+    const searched = spy.mock.calls.map(([u]) => decodeURIComponent(String(u))).filter((u) => u.includes('q='))
+    expect(searched).toHaveLength(1)
+  })
+
   it('sends overdue=true when the overdue-only box is checked', async () => {
     const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) =>
       String(url).includes('/summary') ? ok(summary) : ok(page([incident(1, 'OPEN')])),
